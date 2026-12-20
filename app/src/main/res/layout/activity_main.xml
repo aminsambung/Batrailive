@@ -35,6 +35,51 @@
             android:paddingTop="6dp"
             android:paddingBottom="6dp" />
 
+        <!-- ==== BARU: pilihan model widget ==== -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Model widget"
+            android:textColor="#94A3B8"
+            android:textSize="13sp" />
+
+        <RadioGroup
+            android:id="@+id/model_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/model_ring"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:buttonTint="@color/white"
+                android:text="Lingkaran"
+                android:textColor="@color/white" />
+
+            <RadioButton
+                android:id="@+id/model_bar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:buttonTint="@color/white"
+                android:text="Balok"
+                android:textColor="@color/white" />
+
+            <RadioButton
+                android:id="@+id/model_square"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:buttonTint="@color/white"
+                android:text="Persegi"
+                android:textColor="@color/white" />
+        </RadioGroup>
+        <!-- ==== AKHIR BARU ==== -->
+
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/switch_realtime"
             android:layout_width="match_parent"

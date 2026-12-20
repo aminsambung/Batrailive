@@ -93,7 +93,7 @@ object WidgetRenderer {
         return bmp
     }
 
-    // ---------- model 2: kotak balok ----------
+    // ---------- model 2: balok ----------
     private fun bar(info: BatteryInfo, pal: Pal): Bitmap {
         val w = 640
         val h = 260
@@ -123,7 +123,7 @@ object WidgetRenderer {
         return bmp
     }
 
-    // ---------- model 3: kotak persegi ----------
+    // ---------- model 3: persegi dengan ring luar tebal ----------
     private fun square(info: BatteryInfo, pal: Pal): Bitmap {
         val s = 400
         val bmp = newBitmap(s, s)
@@ -131,18 +131,43 @@ object WidgetRenderer {
         bg(c, s.toFloat(), s.toFloat(), pal, 72f)
         val acc = accent(info.level, info.charging)
 
-        val clip = Path().apply { addRoundRect(RectF(0f, 0f, s.toFloat(), s.toFloat()), 72f, 72f, Path.Direction.CW) }
+        // Ring luar — ketebalan & radius sama dengan model RING (stroke 30f, r 138f)
+        drawRing(c, 200f, 200f, 138f, 30f, info.level, acc, pal.track)
+
+        // Kotak di dalam ring
+        val boxSize = 176f
+        val half = boxSize / 2f
+        val left = 200f - half
+        val top = 200f - half
+        val right = 200f + half
+        val bottom = 200f + half
+        val boxRadius = 30f
+        val boxRect = RectF(left, top, right, bottom)
+
+        // latar kotak
+        c.drawRoundRect(boxRect, boxRadius, boxRadius, fill(pal.track))
+
+        // isi kotak naik dari bawah (di-clip agar sudut membulat)
+        val clip = Path().apply {
+            addRoundRect(boxRect, boxRadius, boxRadius, Path.Direction.CW)
+        }
         c.save()
         c.clipPath(clip)
-        val fh = s * info.level / 100f
-        val fp = fill(acc).apply { alpha = 110 }
-        c.drawRect(0f, s - fh, s.toFloat(), s.toFloat(), fp)
-        if (info.level in 1..99) c.drawRect(0f, s - fh - 4f, s.toFloat(), s - fh, fill(acc))
+        val fh = boxSize * info.level / 100f
+        val fp = fill(acc).apply { alpha = 130 }
+        c.drawRect(left, bottom - fh, right, bottom, fp)
+        if (info.level in 1..99) {
+            c.drawRect(left, bottom - fh - 3f, right, bottom - fh, fill(acc))
+        }
         c.restore()
 
-        if (info.charging) c.drawPath(Shapes.bolt(200f, 62f, 56f), fill(pal.text))
-        c.centerText("${info.level}%", 200f, 206f, textPaint(pal.text, 112f))
-        c.centerText(info.statusText, 200f, 282f, textPaint(pal.text, 32f, false))
+        // teks di tengah kotak
+        if (info.charging) {
+            c.drawPath(Shapes.bolt(200f, 132f, 30f), fill(pal.text))
+        }
+        c.centerText("${info.level}%", 200f, if (info.charging) 210f else 198f, textPaint(pal.text, 64f))
+        c.centerText(info.shortStatus, 200f, if (info.charging) 248f else 240f, textPaint(pal.sub, 22f, false))
+
         return bmp
     }
 

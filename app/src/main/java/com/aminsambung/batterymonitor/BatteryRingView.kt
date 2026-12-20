@@ -4,7 +4,9 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -14,7 +16,10 @@ import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Lingkaran baterai dengan animasi charging: gelombang, komet berjalan, dan petir berdenyut. */
+/**
+ * Tampilan baterai dengan animasi charging.
+ * Mendukung 3 model: RING (lingkaran), BAR (balok), SQUARE (persegi dengan ring luar tebal).
+ */
 class BatteryRingView @JvmOverloads constructor(
     ctx: Context, attrs: AttributeSet? = null, defStyle: Int = 0
 ) : View(ctx, attrs, defStyle) {
@@ -22,19 +27,25 @@ class BatteryRingView @JvmOverloads constructor(
     private val dp = resources.displayMetrics.density
     private var shownLevel = 0f
     private var charging = false
+    private var full = false
     private var label = "Tidak mengisi"
     private var accent = 0xFF22C55E.toInt()
     private var phase = 0f
+
+    /** Model tampilan: WidgetRenderer.RING / BAR / SQUARE */
+    private var model: String = WidgetRenderer.RING
 
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF1E293B.toInt() }
     private val prog = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val comet = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = 0xFFFFFFFF.toInt() }
     private val ripple = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val numP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); typeface = android.graphics.Typeface.DEFAULT_BOLD }
-    private val pctP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF94A3B8.toInt(); typeface = android.graphics.Typeface.DEFAULT_BOLD }
+    private val numP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); typeface = Typeface.DEFAULT_BOLD }
+    private val pctP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF94A3B8.toInt(); typeface = Typeface.DEFAULT_BOLD }
     private val labP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF94A3B8.toInt(); textAlign = Paint.Align.CENTER }
     private val boltP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val cardP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFF111827.toInt() }
 
     private val phaseAnim = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 2200
@@ -44,8 +55,17 @@ class BatteryRingView @JvmOverloads constructor(
     }
     private var levelAnim: ValueAnimator? = null
 
+    /** Ganti model tampilan: RING / BAR / SQUARE */
+    fun setModel(m: String) {
+        if (m != model) {
+            model = m
+            invalidate()
+        }
+    }
+
     fun setBattery(level: Int, charging: Boolean, full: Boolean, label: String) {
         this.charging = charging
+        this.full = full
         this.label = label
         accent = WidgetRenderer.accent(level, charging || full)
         levelAnim?.cancel()
@@ -84,6 +104,15 @@ class BatteryRingView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
+        when (model) {
+            WidgetRenderer.BAR -> drawBar(canvas)
+            WidgetRenderer.SQUARE -> drawSquare(canvas)
+            else -> drawRing(canvas)
+        }
+    }
+
+    // ---------- Model 1: Lingkaran ----------
+    private fun drawRing(canvas: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
         val stroke = 22 * dp
@@ -127,7 +156,6 @@ class BatteryRingView @JvmOverloads constructor(
             }
         }
 
-        // teks tengah
         val num = shownLevel.toInt().toString()
         numP.textSize = r * 0.62f
         pctP.textSize = r * 0.26f
@@ -148,6 +176,164 @@ class BatteryRingView @JvmOverloads constructor(
             val size = r * 0.3f * pulse
             boltP.color = accent
             canvas.drawPath(Shapes.bolt(cx, cy - r * 0.62f - (size - r * 0.3f) / 2f, size), boltP)
+        }
+    }
+
+    // ---------- Model 2: Balok (bar horizontal) ----------
+    private fun drawBar(canvas: Canvas) {
+        val pad = 24 * dp
+        val left = pad
+        val right = width - pad
+        val cx = width / 2f
+
+        // kartu latar
+        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 24 * dp, 24 * dp, cardP)
+
+        // angka persen besar di kiri atas
+        numP.textSize = height * 0.30f
+        val num = shownLevel.toInt().toString()
+        val baselineNum = height * 0.46f
+        canvas.drawText(num, left, baselineNum, numP)
+        val wNum = numP.measureText(num)
+        pctP.textSize = height * 0.14f
+        canvas.drawText("%", left + wNum + 4 * dp, baselineNum, pctP)
+
+        // label status di kanan atas
+        labP.textAlign = Paint.Align.RIGHT
+        labP.textSize = height * 0.11f
+        labP.color = if (charging) accent else 0xFF94A3B8.toInt()
+        canvas.drawText(label, right, height * 0.30f, labP)
+        labP.textAlign = Paint.Align.CENTER
+
+        // track bar
+        val barTop = height * 0.62f
+        val barH = height * 0.20f
+        val barBottom = barTop + barH
+        val radius = barH / 2f
+        track.style = Paint.Style.FILL
+        canvas.drawRoundRect(RectF(left, barTop, right, barBottom), radius, radius, track)
+
+        // progress
+        val totalW = right - left
+        val fw = maxOf(barH, totalW * shownLevel / 100f)
+        fillP.color = accent
+        canvas.drawRoundRect(RectF(left, barTop, left + fw, barBottom), radius, radius, fillP)
+
+        // efek animasi saat charging: kilau berjalan di dalam bar
+        if (charging && fw > barH) {
+            val shimmerX = left + ((phase * (fw - barH)) + barH / 2f)
+            comet.strokeWidth = barH * 0.5f
+            comet.alpha = 120
+            canvas.drawCircle(shimmerX, barTop + barH / 2f, barH * 0.25f, comet)
+        }
+
+        // petir saat charging
+        if (charging) {
+            val size = height * 0.22f * (1f + 0.12f * sin(phase * 2f * PI.toFloat() * 2f))
+            boltP.color = accent
+            canvas.drawPath(Shapes.bolt(cx, height * 0.30f, size), boltP)
+        }
+    }
+
+    // ---------- Model 3: Persegi dengan ring luar tebal ----------
+    private fun drawSquare(canvas: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+
+        // Ring luar — ketebalan & radius sama dengan drawRing()
+        val stroke = 22 * dp
+        val r = min(width, height) / 2f - 46 * dp
+        val oval = RectF(cx - r, cy - r, cx + r, cy + r)
+        val sweep = shownLevel * 3.6f
+
+        if (charging) {
+            for (k in 0..1) {
+                val p = (phase + k * 0.5f) % 1f
+                ripple.strokeWidth = 2 * dp
+                ripple.color = accent
+                ripple.alpha = ((1f - p) * 90).toInt()
+                canvas.drawCircle(cx, cy, r + stroke / 2f + p * 38 * dp, ripple)
+            }
+        }
+
+        track.strokeWidth = stroke
+        canvas.drawCircle(cx, cy, r, track)
+
+        if (sweep > 0.5f) {
+            if (charging) {
+                glow.strokeWidth = stroke + 12 * dp
+                glow.color = accent
+                glow.alpha = 45
+                canvas.drawArc(oval, -90f, sweep, false, glow)
+            }
+            prog.strokeWidth = stroke
+            prog.color = accent
+            if (sweep >= 359f) canvas.drawCircle(cx, cy, r, prog)
+            else canvas.drawArc(oval, -90f, sweep, false, prog)
+
+            if (charging) {
+                val pos = phase * sweep
+                val len = min(40f, pos)
+                if (len > 1f) {
+                    comet.strokeWidth = stroke * 0.55f
+                    comet.alpha = 170
+                    canvas.drawArc(oval, -90f + pos - len, len, false, comet)
+                }
+            }
+        }
+
+        // Kotak di dalam ring
+        val innerR = r - stroke / 2f - 18 * dp
+        val boxSize = innerR * 1.55f
+        val half = boxSize / 2f
+        val left = cx - half
+        val top = cy - half
+        val right = cx + half
+        val bottom = cy + half
+        val boxRadius = 22 * dp
+
+        // latar kotak
+        track.style = Paint.Style.FILL
+        canvas.drawRoundRect(RectF(left, top, right, bottom), boxRadius, boxRadius, track)
+
+        // isi kotak naik dari bawah
+        val clipPath = Path().apply {
+            addRoundRect(RectF(left, top, right, bottom), boxRadius, boxRadius, Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(clipPath)
+        val fh = boxSize * shownLevel / 100f
+        fillP.color = accent
+        fillP.alpha = 130
+        canvas.drawRect(left, bottom - fh, right, bottom, fillP)
+        if (shownLevel in 1f..99f) {
+            fillP.alpha = 255
+            canvas.drawRect(left, bottom - fh - 4 * dp, right, bottom - fh, fillP)
+        }
+        canvas.restore()
+        fillP.alpha = 255
+
+        // teks tengah kotak
+        val num = shownLevel.toInt().toString()
+        numP.textSize = boxSize * 0.36f
+        pctP.textSize = boxSize * 0.15f
+        val wNum = numP.measureText(num)
+        val wPct = pctP.measureText("%")
+        val gap = 4 * dp
+        val startX = cx - (wNum + gap + wPct) / 2f
+        val baseline = cy + numP.textSize * 0.30f
+        canvas.drawText(num, startX, baseline, numP)
+        canvas.drawText("%", startX + wNum + gap, baseline, pctP)
+
+        labP.textSize = boxSize * 0.085f
+        labP.color = if (charging) accent else 0xFF94A3B8.toInt()
+        canvas.drawText(label, cx, baseline + boxSize * 0.14f, labP)
+
+        // petir saat charging
+        if (charging) {
+            val size = boxSize * 0.18f * (1f + 0.12f * sin(phase * 2f * PI.toFloat() * 2f))
+            boltP.color = accent
+            canvas.drawPath(Shapes.bolt(cx, top + boxSize * 0.14f, size), boltP)
         }
     }
 }

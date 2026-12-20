@@ -12,13 +12,15 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
+import java.util.Calendar
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
 
 /**
  * Tampilan baterai dengan animasi charging.
- * Mendukung 3 model: RING (lingkaran), BAR (balok), SQUARE (persegi dengan ring luar tebal).
+ * Mendukung 4 model: RING, BAR, SQUARE (ring luar tebal), COMPACT (jam+tanggal + ring kanan).
  */
 class BatteryRingView @JvmOverloads constructor(
     ctx: Context, attrs: AttributeSet? = null, defStyle: Int = 0
@@ -32,7 +34,6 @@ class BatteryRingView @JvmOverloads constructor(
     private var accent = 0xFF22C55E.toInt()
     private var phase = 0f
 
-    /** Model tampilan: WidgetRenderer.RING / BAR / SQUARE */
     private var model: String = WidgetRenderer.RING
 
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF1E293B.toInt() }
@@ -55,7 +56,13 @@ class BatteryRingView @JvmOverloads constructor(
     }
     private var levelAnim: ValueAnimator? = null
 
-    /** Ganti model tampilan: RING / BAR / SQUARE */
+    private val clockTick = object : Runnable {
+        override fun run() {
+            if (model == WidgetRenderer.COMPACT) invalidate()
+            postDelayed(this, 1000)
+        }
+    }
+
     fun setModel(m: String) {
         if (m != model) {
             model = m
@@ -84,7 +91,6 @@ class BatteryRingView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** Efek "pop" saat charger baru dicolok. */
     fun playPlugBurst() {
         animate().cancel()
         animate().scaleX(0.9f).scaleY(0.9f).setDuration(120).withEndAction {
@@ -95,11 +101,13 @@ class BatteryRingView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (charging && !phaseAnim.isRunning) phaseAnim.start()
+        postDelayed(clockTick, 1000)
     }
 
     override fun onDetachedFromWindow() {
         phaseAnim.cancel()
         levelAnim?.cancel()
+        removeCallbacks(clockTick)
         super.onDetachedFromWindow()
     }
 
@@ -107,6 +115,7 @@ class BatteryRingView @JvmOverloads constructor(
         when (model) {
             WidgetRenderer.BAR -> drawBar(canvas)
             WidgetRenderer.SQUARE -> drawSquare(canvas)
+            WidgetRenderer.COMPACT -> drawCompact(canvas)
             else -> drawRing(canvas)
         }
     }
@@ -179,17 +188,15 @@ class BatteryRingView @JvmOverloads constructor(
         }
     }
 
-    // ---------- Model 2: Balok (bar horizontal) ----------
+    // ---------- Model 2: Balok ----------
     private fun drawBar(canvas: Canvas) {
         val pad = 24 * dp
         val left = pad
         val right = width - pad
         val cx = width / 2f
 
-        // kartu latar
         canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 24 * dp, 24 * dp, cardP)
 
-        // angka persen besar di kiri atas
         numP.textSize = height * 0.30f
         val num = shownLevel.toInt().toString()
         val baselineNum = height * 0.46f
@@ -198,14 +205,12 @@ class BatteryRingView @JvmOverloads constructor(
         pctP.textSize = height * 0.14f
         canvas.drawText("%", left + wNum + 4 * dp, baselineNum, pctP)
 
-        // label status di kanan atas
         labP.textAlign = Paint.Align.RIGHT
         labP.textSize = height * 0.11f
         labP.color = if (charging) accent else 0xFF94A3B8.toInt()
         canvas.drawText(label, right, height * 0.30f, labP)
         labP.textAlign = Paint.Align.CENTER
 
-        // track bar
         val barTop = height * 0.62f
         val barH = height * 0.20f
         val barBottom = barTop + barH
@@ -213,13 +218,11 @@ class BatteryRingView @JvmOverloads constructor(
         track.style = Paint.Style.FILL
         canvas.drawRoundRect(RectF(left, barTop, right, barBottom), radius, radius, track)
 
-        // progress
         val totalW = right - left
         val fw = maxOf(barH, totalW * shownLevel / 100f)
         fillP.color = accent
         canvas.drawRoundRect(RectF(left, barTop, left + fw, barBottom), radius, radius, fillP)
 
-        // efek animasi saat charging: kilau berjalan di dalam bar
         if (charging && fw > barH) {
             val shimmerX = left + ((phase * (fw - barH)) + barH / 2f)
             comet.strokeWidth = barH * 0.5f
@@ -227,7 +230,6 @@ class BatteryRingView @JvmOverloads constructor(
             canvas.drawCircle(shimmerX, barTop + barH / 2f, barH * 0.25f, comet)
         }
 
-        // petir saat charging
         if (charging) {
             val size = height * 0.22f * (1f + 0.12f * sin(phase * 2f * PI.toFloat() * 2f))
             boltP.color = accent
@@ -240,7 +242,6 @@ class BatteryRingView @JvmOverloads constructor(
         val cx = width / 2f
         val cy = height / 2f
 
-        // Ring luar — ketebalan & radius sama dengan drawRing()
         val stroke = 22 * dp
         val r = min(width, height) / 2f - 46 * dp
         val oval = RectF(cx - r, cy - r, cx + r, cy + r)
@@ -282,7 +283,6 @@ class BatteryRingView @JvmOverloads constructor(
             }
         }
 
-        // Kotak di dalam ring
         val innerR = r - stroke / 2f - 18 * dp
         val boxSize = innerR * 1.55f
         val half = boxSize / 2f
@@ -292,11 +292,9 @@ class BatteryRingView @JvmOverloads constructor(
         val bottom = cy + half
         val boxRadius = 22 * dp
 
-        // latar kotak
         track.style = Paint.Style.FILL
         canvas.drawRoundRect(RectF(left, top, right, bottom), boxRadius, boxRadius, track)
 
-        // isi kotak naik dari bawah
         val clipPath = Path().apply {
             addRoundRect(RectF(left, top, right, bottom), boxRadius, boxRadius, Path.Direction.CW)
         }
@@ -313,7 +311,6 @@ class BatteryRingView @JvmOverloads constructor(
         canvas.restore()
         fillP.alpha = 255
 
-        // teks tengah kotak
         val num = shownLevel.toInt().toString()
         numP.textSize = boxSize * 0.36f
         pctP.textSize = boxSize * 0.15f
@@ -329,11 +326,76 @@ class BatteryRingView @JvmOverloads constructor(
         labP.color = if (charging) accent else 0xFF94A3B8.toInt()
         canvas.drawText(label, cx, baseline + boxSize * 0.14f, labP)
 
-        // petir saat charging
         if (charging) {
             val size = boxSize * 0.18f * (1f + 0.12f * sin(phase * 2f * PI.toFloat() * 2f))
             boltP.color = accent
             canvas.drawPath(Shapes.bolt(cx, top + boxSize * 0.14f, size), boltP)
         }
+    }
+
+    // ---------- Model 4: Kompak (jam+tanggal kiri, ring kanan) ----------
+    private fun drawCompact(canvas: Canvas) {
+        val cal = Calendar.getInstance()
+        val hh = String.format(Locale.US, "%02d", cal.get(Calendar.HOUR_OF_DAY))
+        val mm = String.format(Locale.US, "%02d", cal.get(Calendar.MINUTE))
+
+        val timeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            textSize = height * 0.24f
+            typeface = Typeface.DEFAULT
+            textAlign = Paint.Align.LEFT
+        }
+        val leftX = 24 * dp
+        canvas.drawText(hh, leftX, height * 0.40f, timeP)
+        canvas.drawText(mm, leftX, height * 0.68f, timeP)
+
+        val dayNames = arrayOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab")
+        val monthNames = arrayOf(
+            "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+            "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
+        )
+        val day = dayNames[cal.get(Calendar.DAY_OF_WEEK) - 1]
+        val dom = cal.get(Calendar.DAY_OF_MONTH)
+        val mon = monthNames[cal.get(Calendar.MONTH)]
+        val year = cal.get(Calendar.YEAR)
+
+        val dateP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF94A3B8.toInt()
+            textSize = height * 0.085f
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText("$day, $dom $mon $year", leftX, height * 0.88f, dateP)
+
+        val cx = width * 0.72f
+        val cy = height / 2f
+        val r = min(width, height) * 0.34f
+        val stroke = r * 0.25f
+
+        track.strokeWidth = stroke
+        canvas.drawCircle(cx, cy, r, track)
+
+        val sweep = shownLevel * 3.6f
+        if (sweep > 0.5f) {
+            prog.strokeWidth = stroke
+            prog.strokeCap = Paint.Cap.BUTT
+            prog.color = accent
+            canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -80f, sweep, false, prog)
+            prog.strokeCap = Paint.Cap.ROUND
+        }
+
+        numP.textSize = r * 0.80f
+        pctP.textSize = r * 0.32f
+        val num = shownLevel.toInt().toString()
+        val wNum = numP.measureText(num)
+        val wPct = pctP.measureText("%")
+        val gap = 4 * dp
+        val startX = cx - (wNum + gap + wPct) / 2f
+        val baseline = cy + numP.textSize * 0.30f
+        canvas.drawText(num, startX, baseline, numP)
+        canvas.drawText("%", startX + wNum + gap, baseline, pctP)
+
+        labP.textSize = r * 0.22f
+        labP.color = 0xFF94A3B8.toInt()
+        canvas.drawText("Baterai", cx, cy + r * 0.55f, labP)
     }
 }

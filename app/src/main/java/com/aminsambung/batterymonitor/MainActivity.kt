@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -59,6 +60,24 @@ class MainActivity : AppCompatActivity() {
                 stopService(svc)
             }
         }
+
+        // ==== BARU: pilihan model widget ====
+        val modelGroup = findViewById<RadioGroup>(R.id.model_group)
+        when (WidgetPrefs.defaultModel(this)) {
+            WidgetRenderer.BAR -> modelGroup.check(R.id.model_bar)
+            WidgetRenderer.SQUARE -> modelGroup.check(R.id.model_square)
+            else -> modelGroup.check(R.id.model_ring)
+        }
+        modelGroup.setOnCheckedChangeListener { _, checkedId ->
+            val model = when (checkedId) {
+                R.id.model_bar -> WidgetRenderer.BAR
+                R.id.model_square -> WidgetRenderer.SQUARE
+                else -> WidgetRenderer.RING
+            }
+            WidgetPrefs.setDefaultModel(this, model)
+            BatteryWidgetProvider.updateAll(this)
+        }
+        // ==== AKHIR BARU ====
 
         findViewById<Button>(R.id.btn_add_widget).setOnClickListener {
             val mgr = AppWidgetManager.getInstance(this)

@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import java.util.Calendar
 import java.util.Locale
 
 object WidgetRenderer {
@@ -131,10 +132,8 @@ object WidgetRenderer {
         bg(c, s.toFloat(), s.toFloat(), pal, 72f)
         val acc = accent(info.level, info.charging)
 
-        // Ring luar — ketebalan & radius sama dengan model RING (stroke 30f, r 138f)
         drawRing(c, 200f, 200f, 138f, 30f, info.level, acc, pal.track)
 
-        // Kotak di dalam ring
         val boxSize = 176f
         val half = boxSize / 2f
         val left = 200f - half
@@ -144,10 +143,8 @@ object WidgetRenderer {
         val boxRadius = 30f
         val boxRect = RectF(left, top, right, bottom)
 
-        // latar kotak
         c.drawRoundRect(boxRect, boxRadius, boxRadius, fill(pal.track))
 
-        // isi kotak naik dari bawah (di-clip agar sudut membulat)
         val clip = Path().apply {
             addRoundRect(boxRect, boxRadius, boxRadius, Path.Direction.CW)
         }
@@ -161,7 +158,6 @@ object WidgetRenderer {
         }
         c.restore()
 
-        // teks di tengah kotak
         if (info.charging) {
             c.drawPath(Shapes.bolt(200f, 132f, 30f), fill(pal.text))
         }
@@ -171,7 +167,7 @@ object WidgetRenderer {
         return bmp
     }
 
-    // ---------- model 4: kompak ----------
+    // ---------- model 4: kompak (jam+tanggal kiri, ring kanan) ----------
     private fun compact(info: BatteryInfo, pal: Pal): Bitmap {
         val w = 640
         val h = 300
@@ -180,22 +176,52 @@ object WidgetRenderer {
         bg(c, w.toFloat(), h.toFloat(), pal, 72f)
         val acc = accent(info.level, info.charging)
 
-        drawRing(c, 150f, 150f, 96f, 24f, info.level, acc, pal.track)
-        c.centerText("${info.level}%", 150f, 150f, textPaint(pal.text, 60f))
+        // ---- Jam & tanggal (kiri) ----
+        val cal = Calendar.getInstance()
+        val hh = String.format(Locale.US, "%02d", cal.get(Calendar.HOUR_OF_DAY))
+        val mm = String.format(Locale.US, "%02d", cal.get(Calendar.MINUTE))
 
-        val x = 300f
-        val sub = textPaint(pal.sub, 30f, false)
-        sub.textAlign = Paint.Align.LEFT
-        c.drawText("Baterai", x, 98f, sub)
+        val timePaint = textPaint(pal.text, 96f, false)
+        timePaint.textAlign = Paint.Align.LEFT
+        c.drawText(hh, 40f, 130f, timePaint)
+        c.drawText(mm, 40f, 230f, timePaint)
 
-        val big = textPaint(acc, 56f)
-        big.textAlign = Paint.Align.LEFT
-        c.drawText(info.shortStatus, x, 164f, big)
+        val dayNames = arrayOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab")
+        val monthNames = arrayOf(
+            "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+            "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
+        )
+        val day = dayNames[cal.get(Calendar.DAY_OF_WEEK) - 1]
+        val dom = cal.get(Calendar.DAY_OF_MONTH)
+        val mon = monthNames[cal.get(Calendar.MONTH)]
+        val year = cal.get(Calendar.YEAR)
 
-        val line = String.format(Locale.US, "%.1f°C · %.2f V", info.tempC, info.voltageMv / 1000f)
-        val sm = textPaint(pal.sub, 28f, false)
-        sm.textAlign = Paint.Align.LEFT
-        c.drawText(line, x, 222f, sm)
+        val datePaint = textPaint(pal.sub, 30f, false)
+        datePaint.textAlign = Paint.Align.LEFT
+        c.drawText("$day, $dom $mon $year", 40f, 276f, datePaint)
+
+        // ---- Ring baterai (kanan) ----
+        val cx = 480f
+        val cy = 150f
+        val r = 104f
+        val stroke = 26f
+
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = stroke; color = pal.track
+        }
+        c.drawCircle(cx, cy, r, tp)
+
+        if (info.level > 0) {
+            val pp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = stroke; color = acc
+                strokeCap = Paint.Cap.BUTT
+            }
+            c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -80f, info.level * 3.6f, false, pp)
+        }
+
+        c.centerText("${info.level}%", cx, cy - 12f, textPaint(pal.text, 72f))
+        c.centerText("Baterai", cx, cy + 44f, textPaint(pal.sub, 24f, false))
+
         return bmp
     }
 }

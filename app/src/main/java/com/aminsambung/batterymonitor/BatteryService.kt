@@ -10,17 +10,29 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 
-/** Layanan latar opsional agar widget update real-time. */
+/** Layanan latar opsional agar widget update real-time (termasuk jam). */
 class BatteryService : Service() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             BatteryWidgetProvider.refreshIfChanged(c, BatteryInfo.from(i))
+        }
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Ticker 60 detik agar jam di model Kompak pada widget ikut update
+    private val minuteTick = object : Runnable {
+        override fun run() {
+            BatteryWidgetProvider.updateAll(this@BatteryService)
+            mainHandler.postDelayed(this, 60_000)
         }
     }
 
@@ -48,11 +60,13 @@ class BatteryService : Service() {
         ContextCompat.registerReceiver(
             this, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED
         )
+        mainHandler.postDelayed(minuteTick, 60_000)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(minuteTick)
         try {
             unregisterReceiver(receiver)
         } catch (_: Exception) {

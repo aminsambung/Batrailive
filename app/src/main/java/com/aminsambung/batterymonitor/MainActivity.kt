@@ -1,6 +1,7 @@
 package com.aminsambung.batterymonitor
 
 import android.Manifest
+import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -12,14 +13,15 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
-import android.widget.Button
+import android.view.Menu
+import android.view.MenuItem
 import android.widget.LinearLayout
-import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.util.Locale
 
@@ -39,7 +41,12 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        setSupportActionBar(toolbar)
+
         ring = findViewById(R.id.ring)
+        ring.setModel(WidgetPrefs.defaultModel(this))
         container = findViewById(R.id.info_container)
         listOf("Status", "Sumber daya", "Tegangan", "Suhu", "Kesehatan", "Teknologi").forEach { rows[it] = addRow(it) }
 
@@ -60,33 +67,76 @@ class MainActivity : AppCompatActivity() {
                 stopService(svc)
             }
         }
+    }
 
-        // ==== BARU: pilihan model widget ====
-        val modelGroup = findViewById<RadioGroup>(R.id.model_group)
-        when (WidgetPrefs.defaultModel(this)) {
-            WidgetRenderer.BAR -> modelGroup.check(R.id.model_bar)
-            WidgetRenderer.SQUARE -> modelGroup.check(R.id.model_square)
-            else -> modelGroup.check(R.id.model_ring)
-        }
-        modelGroup.setOnCheckedChangeListener { _, checkedId ->
-            val model = when (checkedId) {
-                R.id.model_bar -> WidgetRenderer.BAR
-                R.id.model_square -> WidgetRenderer.SQUARE
-                else -> WidgetRenderer.RING
-            }
-            WidgetPrefs.setDefaultModel(this, model)
-            BatteryWidgetProvider.updateAll(this)
-        }
-        // ==== AKHIR BARU ====
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_main, menu)
+        return true
+    }
 
-        findViewById<Button>(R.id.btn_add_widget).setOnClickListener {
-            val mgr = AppWidgetManager.getInstance(this)
-            if (Build.VERSION.SDK_INT >= 26 && mgr.isRequestPinAppWidgetSupported) {
-                mgr.requestPinAppWidget(ComponentName(this, BatteryWidgetProvider::class.java), null, null)
-            } else {
-                Toast.makeText(this, "Tekan lama layar utama → Widget → Baterai Live", Toast.LENGTH_LONG).show()
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_model -> {
+                showModelDialog()
+                true
             }
+            R.id.action_add_widget -> {
+                addWidgetToHome()
+                true
+            }
+            R.id.action_about -> {
+                showAboutDialog()
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    private fun showModelDialog() {
+        val models = arrayOf("Lingkaran", "Balok", "Persegi", "Kompak")
+        val values = arrayOf(
+            WidgetRenderer.RING,
+            WidgetRenderer.BAR,
+            WidgetRenderer.SQUARE,
+            WidgetRenderer.COMPACT
+        )
+        val current = WidgetPrefs.defaultModel(this)
+        val checked = values.indexOf(current).coerceAtLeast(0)
+
+        AlertDialog.Builder(this)
+            .setTitle("Model baterai")
+            .setSingleChoiceItems(models, checked) { dialog, which ->
+                val model = values[which]
+                WidgetPrefs.setDefaultModel(this, model)
+                ring.setModel(model)
+                BatteryWidgetProvider.updateAll(this)
+                dialog.dismiss()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun addWidgetToHome() {
+        val mgr = AppWidgetManager.getInstance(this)
+        if (Build.VERSION.SDK_INT >= 26 && mgr.isRequestPinAppWidgetSupported) {
+            mgr.requestPinAppWidget(ComponentName(this, BatteryWidgetProvider::class.java), null, null)
+        } else {
+            Toast.makeText(this, "Tekan lama layar utama → Widget → Baterai Live", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showAboutDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Tentang")
+            .setMessage(
+                "Baterai Live\n" +
+                "Versi 1.0\n\n" +
+                "Aplikasi pemantau baterai dengan widget real-time.\n" +
+                "Model: Lingkaran, Balok, Persegi, Kompak.\n\n" +
+                "Dibuat oleh Aminsambung."
+            )
+            .setPositiveButton("Tutup", null)
+            .show()
     }
 
     override fun onStart() {

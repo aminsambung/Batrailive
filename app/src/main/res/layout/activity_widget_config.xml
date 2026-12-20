@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Atur widget"
+            android:textColor="@color/white"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/preview"
+            android:layout_width="match_parent"
+            android:layout_height="200dp"
+            android:layout_marginTop="12dp"
+            android:contentDescription="Pratinjau"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Model"
+            android:textColor="@color/sub" />
+
+        <RadioGroup
+            android:id="@+id/rg_model"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/rb_ring"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Lingkaran (angka di tengah)"
+                android:textColor="@color/white" />
+
+            <RadioButton
+                android:id="@+id/rb_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Kotak balok (memanjang)"
+                android:textColor="@color/white" />
+
+            <RadioButton
+                android:id="@+id/rb_square"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Kotak persegi (isi dari bawah)"
+                android:textColor="@color/white" />
+
+            <RadioButton
+                android:id="@+id/rb_compact"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Kompak (lingkaran + info)"
+                android:textColor="@color/white" />
+        </RadioGroup>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Tema"
+            android:textColor="@color/sub" />
+
+        <RadioGroup
+            android:id="@+id/rg_theme"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/rb_dark"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Gelap"
+                android:textColor="@color/white" />
+
+            <RadioButton
+                android:id="@+id/rb_light"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Terang"
+                android:textColor="@color/white" />
+
+            <RadioButton
+                android:id="@+id/rb_clear"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Transparan"
+                android:textColor="@color/white" />
+        </RadioGroup>
+
+        <Button
+            android:id="@+id/btn_save"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Simpan" />
+    </LinearLayout>
+</ScrollView>
